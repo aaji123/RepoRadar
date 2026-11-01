@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { DatabaseConnection } from "@/db/connection";
-import { ingestionRunRepositories, ingestionRuns, repositories, repositoryAnalyses } from "@/db/schema";
+import { ingestionRunRepositories, ingestionRuns, repositories, repositoryAnalyses, trendingSnapshots } from "@/db/schema";
 import { syncRepositorySearch } from "@/db/search-index";
 import { analysisCacheKey, MockRepositoryAnalyzer, type AnalyzerInput, type RepositoryAnalyzer } from "@/analysis/analyzer";
 import { assessQuality } from "@/analysis/quality";
 import { filterRepository } from "./filters";
 import type { DiscoveryProvider, RepositoryDetails } from "./github";
 import { deriveSignals } from "./signals";
+import type { TrendingSettings } from "./settings";
 import { emptyIngestionStats, type GitHubRepository, type IngestionStats } from "./types";
 
 export type IngestOptions = {
@@ -18,6 +19,7 @@ export type IngestOptions = {
   start: Date;
   end: Date;
   now?: Date;
+  trending?: TrendingSettings;
 };
 
 function existingDetails(repository: typeof repositories.$inferSelect): RepositoryDetails {
@@ -67,6 +69,7 @@ export async function ingestRepositories(options: IngestOptions): Promise<{ runI
         await persistRepository(db, repo, matchedQuery, runId, now, stats, provider, analyzer);
       }
     }
+    if (options.trending) await ingestTrending(db, provider, analyzer, queries, options.trending, runId, now, stats);
     db.update(ingestionRuns).set({ status: "completed", completedAt: new Date().toISOString(), stats }).where(eq(ingestionRuns.id, runId)).run();
     return { runId, stats };
   } catch (error) {
@@ -87,6 +90,7 @@ async function persistRepository(
   stats: IngestionStats,
   provider: DiscoveryProvider,
   analyzer: RepositoryAnalyzer,
+  mode: "discovery" | "trending" = "discovery",
 ): Promise<void> {
   const nowIso = now.toISOString();
   const existing = db.select().from(repositories).where(eq(repositories.id, repo.id)).get();
@@ -179,6 +183,7 @@ async function persistRepository(
     qualityScore: quality.total,
     qualityReasons: quality,
     isPromising: quality.isPromising,
+    isDiscovery: existing?.isDiscovery || mode === "discovery",
     lastDiscoveredAt: nowIso,
     lastIngestedAt: nowIso,
   };
@@ -186,7 +191,9 @@ async function persistRepository(
     target: repositories.id,
     set: values,
   }).returning().get();
-  if (existing) stats.updated++; else stats.inserted++;
+  if (mode === "discovery") {
+    if (existing) stats.updated++; else stats.inserted++;
+  }
 
   const analysisInput: AnalyzerInput = {
     name: repo.name,
@@ -238,4 +245,46 @@ async function persistRepository(
     syncRepositorySearch(tx as Db, stored, analysis ?? null);
     tx.insert(ingestionRunRepositories).values({ runId, repositoryId: repo.id, matchedQuery, discoveredAt: nowIso }).onConflictDoNothing().run();
   });
+}
+
+async function ingestTrending(
+  db: Db,
+  provider: DiscoveryProvider,
+  analyzer: RepositoryAnalyzer,
+  queries: string[],
+  settings: TrendingSettings,
+  runId: string,
+  now: Date,
+  stats: IngestionStats,
+): Promise<void> {
+  const activityCutoff = new Date(now.getTime() - settings.activityDays * 86_400_000).toISOString();
+  const breakoutCutoff = new Date(now.getTime() - settings.breakoutDays * 86_400_000).toISOString();
+  for (const section of ["established", "breakout"] as const) {
+    const seen = new Set<number>();
+    const qualifier = section === "established"
+      ? `stars:>=${settings.establishedMinStars} pushed:>=${activityCutoff}`
+      : `stars:>=${settings.breakoutMinStars} created:>=${breakoutCutoff}`;
+    for (const query of queries) {
+      for await (const { repository: repo, matchedQuery } of provider.searchTrending(`${query} ${qualifier}`)) {
+        if (seen.has(repo.id)) continue;
+        const matchesSection = section === "established"
+          ? repo.stargazers_count >= settings.establishedMinStars && Boolean(repo.pushed_at && repo.pushed_at >= activityCutoff)
+          : repo.stargazers_count >= settings.breakoutMinStars && repo.created_at >= breakoutCutoff;
+        if (!matchesSection || !filterRepository(repo).eligible) continue;
+        seen.add(repo.id);
+        stats.trendingDiscovered++;
+        const previous = db.select().from(trendingSnapshots).where(and(eq(trendingSnapshots.repositoryId, repo.id), eq(trendingSnapshots.section, section))).orderBy(desc(trendingSnapshots.capturedAt)).limit(1).get();
+        await persistRepository(db, repo, matchedQuery, runId, now, stats, provider, analyzer, "trending");
+        db.insert(trendingSnapshots).values({
+          runId,
+          repositoryId: repo.id,
+          section,
+          stars: repo.stargazers_count,
+          growthStars: previous ? Math.max(0, repo.stargazers_count - previous.stars) : 0,
+          capturedAt: now.toISOString(),
+        }).onConflictDoNothing().run();
+        stats.trendingSnapshots++;
+      }
+    }
+  }
 }

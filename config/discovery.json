@@ -8,5 +8,11 @@
     "\"large language model\" in:name,description,readme",
     "\"generative AI\" in:name,description,readme",
     "\"AI agent\" in:name,description,readme"
-  ]
+  ],
+  "trending": {
+    "activityDays": 30,
+    "breakoutDays": 30,
+    "establishedMinStars": 1000,
+    "breakoutMinStars": 100
+  }
 }

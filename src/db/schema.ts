@@ -42,6 +42,7 @@ export const repositories = sqliteTable(
     qualityScore: integer("quality_score").notNull().default(0),
     qualityReasons: text("quality_reasons", { mode: "json" }).$type<QualityAssessment>().notNull(),
     isPromising: integer("is_promising", { mode: "boolean" }).notNull().default(false),
+    isDiscovery: integer("is_discovery", { mode: "boolean" }).notNull().default(true),
     firstDiscoveredAt: text("first_discovered_at").notNull(),
     lastDiscoveredAt: text("last_discovered_at").notNull(),
     lastIngestedAt: text("last_ingested_at").notNull(),
@@ -106,6 +107,29 @@ export const ingestionRunRepositories = sqliteTable(
   (table) => [primaryKey({ columns: [table.runId, table.repositoryId] })],
 );
 
+export const trendingSnapshots = sqliteTable(
+  "trending_snapshots",
+  {
+    runId: text("run_id").notNull().references(() => ingestionRuns.id, { onDelete: "cascade" }),
+    repositoryId: integer("repository_id").notNull().references(() => repositories.id, { onDelete: "cascade" }),
+    section: text("section", { enum: ["established", "breakout"] }).notNull(),
+    stars: integer("stars").notNull(),
+    growthStars: integer("growth_stars").notNull().default(0),
+    capturedAt: text("captured_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.runId, table.repositoryId, table.section] }),
+    index("trending_snapshots_section_idx").on(table.section),
+  ],
+);
+
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }).$type<unknown>().notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export type TrendingSnapshotRow = typeof trendingSnapshots.$inferSelect;
 export type RepositoryRow = typeof repositories.$inferSelect;
 export type RepositoryAnalysisRow = typeof repositoryAnalyses.$inferSelect;
 export type RepositoryRecord = RepositoryRow & {

@@ -48,6 +48,7 @@ export type RepositoryDetails = {
 
 export interface DiscoveryProvider {
   discover(query: string, start: Date, end: Date): AsyncIterable<DiscoveryResult>;
+  searchTrending(query: string): AsyncIterable<DiscoveryResult>;
   getDetails(repository: GitHubRepository): Promise<RepositoryDetails>;
 }
 
@@ -106,6 +107,15 @@ export class GitHubDiscoveryProvider implements DiscoveryProvider {
       if (result.incomplete_results) throw new Error(`GitHub reported incomplete search results for ${query}`);
       for (const repository of result.items) yield { repository, matchedQuery: query };
     }
+  }
+
+  async *searchTrending(query: string): AsyncIterable<DiscoveryResult> {
+    const q = `${query} is:public fork:false archived:false`;
+    const response = await this.request(`/search/repositories?q=${encodeURIComponent(q)}&per_page=100&page=1&sort=stars&order=desc`);
+    if (!response.ok) throw new Error(`GitHub trending search failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
+    const result = parseGitHubSearchResponse(await response.json());
+    if (result.incomplete_results) throw new Error(`GitHub reported incomplete trending results for ${query}`);
+    for (const repository of result.items) yield { repository, matchedQuery: query };
   }
 
   async getDetails(repository: GitHubRepository): Promise<RepositoryDetails> {

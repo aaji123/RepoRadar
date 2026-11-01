@@ -9,6 +9,7 @@ import type { RepositorySearch } from "@/lib/search";
 import { CATEGORIES } from "@/lib/taxonomy";
 import { formatDate } from "@/lib/dates";
 import { searchToParams, viewPath } from "@/lib/search-url";
+import { RangeFilter } from "./range-filter";
 
 type SavedSearch = typeof savedSearches.$inferSelect;
 
@@ -109,8 +110,8 @@ export function RepositoryBrowser({ initialResult, search, facets, initialSavedS
             <label><span>Created after</span><input name="from" type="date" defaultValue={search.from ?? ""} /></label>
             <label><span>Created before</span><input name="to" type="date" defaultValue={search.to ?? ""} /></label>
           </div>
-          <label><span>Minimum quality <output>{search.minQuality}</output></span><input name="minQuality" type="range" min="0" max="100" step="5" defaultValue={search.minQuality} /></label>
-          <label><span>Minimum stars <output>{search.minStars}</output></span><input name="minStars" type="range" min="0" max={Math.max(1000, facets.maxStars)} step="10" defaultValue={search.minStars} /></label>
+          <RangeFilter label="Minimum quality" name="minQuality" value={search.minQuality} min={0} max={100} step={5} />
+          <RangeFilter label="Minimum stars" name="minStars" value={search.minStars} min={0} max={Math.max(1000, facets.maxStars)} step={10} />
           <div className="filter-pair">
             <label><span>Seen status</span><select name="seen" defaultValue={search.seen}><option value="all">All</option><option value="unseen">Unseen</option><option value="seen">Seen</option></select></label>
             <label><span>Sort by</span><select name="sort" defaultValue={search.sort}><option value="newest">Newest</option><option value="quality">Quality</option><option value="stars">Stars</option><option value="language">Language (A–Z)</option></select></label>

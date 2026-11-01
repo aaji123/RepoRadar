@@ -21,7 +21,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <Link href="/">This Week</Link>
               <Link href="/index">Full Index</Link>
               <Link href="/promising">Promising</Link>
+              <Link href="/trending">Trending</Link>
               <Link href="/bookmarks">Bookmarks</Link>
+              <Link href="/settings">Settings</Link>
             </nav>
             <Link href="/digest" className="digest-link">Weekly digest <span aria-hidden="true">↗</span></Link>
           </div>

@@ -1,6 +1,6 @@
 # RepoRadar
 
-RepoRadar is a local-first personal dashboard for discovering newly created public AI repositories on GitHub. It keeps the complete eligible result set from your configured searches, explains quality scores, and stores bookmarks, seen status, and saved searches locally.
+RepoRadar is a local-first personal dashboard for discovering newly created public AI repositories and tracking established or breakout AI projects on GitHub. It keeps the complete eligible result set from configured discovery searches, explains quality scores, records trending star snapshots, and stores bookmarks, seen status, settings, and saved searches locally.
 
 ## Quick start
 
@@ -10,13 +10,13 @@ Prerequisite: a supported Node.js LTS release with npm.
 npm run setup
 ```
 
-That single command installs dependencies, migrates `data/reporadar.sqlite`, and seeds six clearly marked fixture repositories. No API credentials are required. Then run:
+That single command installs dependencies, migrates `data/reporadar.sqlite`, and seeds six discovery fixtures plus six established/breakout trending fixtures. No API credentials are required. Then run:
 
 ```sh
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The default view shows repositories created in the current Monday-start UTC week. Full Index retains all eligible discoveries; Promising applies the quality gates below.
+Open [http://localhost:3000](http://localhost:3000). The default view shows repositories created in the current Monday-start UTC week. Full Index retains eligible new discoveries; Promising applies the quality gates below. Trending is a separate view for established active projects and new breakouts. Settings provides discovery presets, a query editor, and threshold controls.
 
 For a production-local run, use `npm run build` followed by `npm start`.
 
@@ -28,9 +28,11 @@ Run live GitHub discovery manually:
 npm run ingest
 ```
 
-The default window is the rolling seven days configured in `config/discovery.json`. GitHub's official Search API is used with public, non-fork, non-archived qualifiers. Results are paginated, saturated searches are recursively split into smaller time windows, and repositories are deduplicated by GitHub repository ID. A second run updates metadata without creating duplicates or resetting personal state.
+The default window is the rolling seven days configured in Settings or `config/discovery.json`. GitHub's official Search API is used with public, non-fork, non-archived qualifiers. Results are paginated, saturated discovery searches are recursively split into smaller time windows, and repositories are deduplicated by GitHub repository ID. A second run updates metadata without creating duplicates or resetting personal state.
 
-Set `GITHUB_TOKEN` in the environment or in `.env.local` to increase API rate limits. RepoRadar never prints the token. Live discovery can be slow without a token because each new repository needs README and file-tree inspection.
+The same command also refreshes two star-ranked trending searches per configured AI query: established repositories (1,000+ stars and pushed within 30 days by default) and breakouts (created within 30 days with 100+ stars by default). Trending returns up to 100 results per query, stores snapshots, and ranks repositories by current stars plus 10× star growth since the previous snapshot. First snapshots have no growth history and fall back to current stars. Trending-only repositories do not enter Full Index.
+
+Set `GITHUB_TOKEN` in the environment or in `.env.local` to increase API rate limits. RepoRadar never prints the token. Live discovery and trending can be slow without a token because each new repository needs README and file-tree inspection.
 
 To ingest the bundled fixtures through the same pipeline:
 
@@ -44,7 +46,7 @@ To backfill an explicit UTC date range:
 npm run ingest -- --from 2026-06-01 --to 2026-06-07
 ```
 
-Edit `config/discovery.json` to change the AI topics/keywords or lookback. RepoRadar aims to cover all eligible results returned by those searches; it does not crawl all of GitHub. Search indexing lag, API errors, or a search window that remains above GitHub's 1,000-result ceiling at one-hour resolution can still prevent completeness. Such failures are recorded as failed runs rather than silently reported as complete.
+Use Settings to edit queries, lookback, and trending thresholds. Settings saved in the app take precedence over the file defaults. RepoRadar aims to cover all eligible results returned by configured new-discovery searches; it does not crawl all of GitHub. Search indexing lag, API errors, or a search window that remains above GitHub's 1,000-result ceiling at one-hour resolution can still prevent completeness. Such failures are recorded as failed runs rather than silently reported as complete.
 
 ## Analysis and quality
 
@@ -72,9 +74,9 @@ Promising requires at least 65 overall, 12 documentation points, and 15 implemen
 
 ## Weekly digest and personal state
 
-The Weekly Digest uses only repositories linked to the latest successful ingestion run, then selects those created in the current UTC week. It reports run totals, category/language breakdowns, average quality, and the highest-scoring discoveries. Failed or stale runs are not presented as fresh successful data.
+The Weekly Digest uses only repositories linked to the latest successful ingestion run, then selects new discoveries created in the current UTC week. It reports run totals, category/language breakdowns, average quality, highest-scoring discoveries, established Trending movers, and new breakout highlights. Failed or stale runs are not presented as fresh successful data.
 
-Bookmarks, seen/unseen state, and named search/filter/sort combinations are stored in SQLite and survive application restarts and re-ingestion. There are no accounts, external state services, scheduling, email delivery, semantic search, or recommendation algorithms.
+Bookmarks, seen/unseen state, discovery settings, and named search/filter/sort combinations are stored in SQLite and survive application restarts and re-ingestion. Minimum-quality and minimum-stars sliders update their displayed values continuously while sliding. There are no accounts, external state services, scheduling, email delivery, semantic search, or personalized recommendation algorithms.
 
 The database is `data/reporadar.sqlite` by default. Set `DATABASE_PATH` to use another local file. Back up that file to preserve both the index and personal state. Stop the app before replacing it during a restore.
 
@@ -92,4 +94,4 @@ npm run build       # production build
 npm start           # serve the production build
 ```
 
-Tests use temporary SQLite databases and cover discovery parsing, eligibility filters, deduplication, metadata updates, analysis, quality scoring, FTS search, filters/sorting/pagination, restart persistence, and digest correctness. Fixture timestamps are materialized relative to seeding time so the initial This Week view remains useful.
+Tests use temporary SQLite databases and cover discovery parsing, eligibility filters, deduplication, metadata updates, analysis, quality scoring, FTS search, filters/sorting/pagination, settings persistence, trending snapshots and growth, restart persistence, and digest correctness. Fixture timestamps are materialized relative to seeding time so the initial views remain useful.

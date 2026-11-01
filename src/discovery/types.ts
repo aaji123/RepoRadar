@@ -36,6 +36,8 @@ export type IngestionStats = {
   analyzed: number;
   cached: number;
   failed: number;
+  trendingDiscovered: number;
+  trendingSnapshots: number;
   rejectionReasons: Record<string, number>;
 };
 
@@ -48,5 +50,7 @@ export const emptyIngestionStats = (): IngestionStats => ({
   analyzed: 0,
   cached: 0,
   failed: 0,
+  trendingDiscovered: 0,
+  trendingSnapshots: 0,
   rejectionReasons: {},
 });

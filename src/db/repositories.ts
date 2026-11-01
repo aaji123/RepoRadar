@@ -12,6 +12,7 @@ function ftsQuery(input: string): string | null {
 
 function buildWhere(search: RepositorySearch, now: Date): SQL | undefined {
   const conditions: SQL[] = [];
+  if (["week", "index", "promising"].includes(search.view)) conditions.push(eq(repositories.isDiscovery, true));
   if (search.view === "week") {
     const { start, end } = getWeekBounds(now);
     conditions.push(sql`${repositories.createdAt} >= ${start.toISOString()}`, sql`${repositories.createdAt} < ${end.toISOString()}`);

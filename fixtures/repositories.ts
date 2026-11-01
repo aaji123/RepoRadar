@@ -1,6 +1,7 @@
 import type { DiscoveryProvider, RepositoryDetails } from "../src/discovery/github";
 import { deriveSignals, hasSetupInstructions } from "../src/discovery/signals";
 import type { DiscoveryResult, GitHubRepository } from "../src/discovery/types";
+import { createTrendingFixtureRepositories } from "./trending";
 
 function daysAgo(now: Date, days: number): string {
   return new Date(now.getTime() - days * 86_400_000).toISOString();
@@ -78,13 +79,20 @@ export function fixtureDetails(repository: GitHubRepository): RepositoryDetails 
 }
 
 export class FixtureDiscoveryProvider implements DiscoveryProvider {
-  constructor(private readonly repositories = createFixtureRepositories()) {}
+  constructor(
+    private readonly repositories = createFixtureRepositories(),
+    private readonly trendingRepositories = createTrendingFixtureRepositories(),
+  ) {}
 
   async *discover(query: string, start: Date, end: Date): AsyncIterable<DiscoveryResult> {
     for (const repository of this.repositories) {
       const created = new Date(repository.created_at).getTime();
       if (created >= start.getTime() && created <= end.getTime()) yield { repository, matchedQuery: query };
     }
+  }
+
+  async *searchTrending(query: string): AsyncIterable<DiscoveryResult> {
+    for (const repository of this.trendingRepositories) yield { repository, matchedQuery: query };
   }
 
   async getDetails(repository: GitHubRepository): Promise<RepositoryDetails> {
