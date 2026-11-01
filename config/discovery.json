@@ -1,0 +1,12 @@
+{
+  "lookbackDays": 7,
+  "queries": [
+    "topic:artificial-intelligence",
+    "topic:machine-learning",
+    "topic:llm",
+    "topic:generative-ai",
+    "\"large language model\" in:name,description,readme",
+    "\"generative AI\" in:name,description,readme",
+    "\"AI agent\" in:name,description,readme"
+  ]
+}
